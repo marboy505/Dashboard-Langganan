@@ -1,0 +1,11 @@
+{
+  "Version": 1,
+  "Hash": "InalYkJDA84rHHe92A27x5HkLReMazAzWnfaUAp5ql8=",
+  "Source": "SubscriptionDashboard.API",
+  "BasePath": "_content/SubscriptionDashboard.API",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": []
+}
