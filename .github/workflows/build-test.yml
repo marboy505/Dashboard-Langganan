@@ -1,0 +1,49 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: 6.0.x
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: 16
+
+    - name: Restore dependencies (Backend)
+      run: |
+        cd SubscriptionDashboard.API/SubscriptionDashboard.API
+        dotnet restore
+
+    - name: Build (Backend)
+      run: |
+        cd SubscriptionDashboard.API/SubscriptionDashboard.API
+        dotnet build --no-restore
+
+    - name: Run tests (Backend)
+      run: |
+        cd SubscriptionDashboard.API/SubscriptionDashboard.API.Tests
+        dotnet test --no-build --verbosity normal
+
+    - name: Restore dependencies (Frontend)
+      run: |
+        cd SubscriptionDashboard.UI/subscription-dashboard-ui
+        npm ci
+
+    - name: Build (Frontend)
+      run: |
+        cd SubscriptionDashboard.UI/subscription-dashboard-ui
+        npm run build

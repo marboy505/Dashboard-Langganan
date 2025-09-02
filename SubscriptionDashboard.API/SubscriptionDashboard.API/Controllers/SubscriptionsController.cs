@@ -66,5 +66,29 @@ namespace SubscriptionDashboard.API.Controllers
             }
             return NoContent();
         }
+
+        // GET: api/subscriptions/stats
+        [HttpGet("stats")]
+        public async Task<ActionResult<object>> GetSubscriptionStats()
+        {
+            var subscriptions = await _subscriptionService.GetAllSubscriptionsAsync();
+            
+            var stats = new
+            {
+                TotalSubscriptions = subscriptions.Count(),
+                ActiveSubscriptions = subscriptions.Count(s => s.IsActive),
+                InactiveSubscriptions = subscriptions.Count(s => !s.IsActive),
+                ExpiringSoon = subscriptions.Count(s => s.IsActive && s.EndDate.HasValue && 
+                    s.EndDate.Value <= DateTime.UtcNow.AddDays(30) && 
+                    s.EndDate.Value >= DateTime.UtcNow),
+                TotalMonthlyCost = subscriptions.Where(s => s.IsActive).Sum(s => s.Price),
+                Categories = subscriptions
+                    .GroupBy(s => s.Category)
+                    .Select(g => new { Category = g.Key, Count = g.Count() })
+                    .ToList()
+            };
+
+            return Ok(stats);
+        }
     }
 }

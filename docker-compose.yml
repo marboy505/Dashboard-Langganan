@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: subscription_dashboard_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: subscription_dashboard
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    restart: always
+
+  api:
+    build: .
+    container_name: subscription_dashboard_api
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=server=db;port=3306;database=subscription_dashboard;user=appuser;password=apppassword;Allow User Variables=True;default command timeout=0;AllowPublicKeyRetrieval=true
+    depends_on:
+      - db
+    restart: always
+
+  frontend:
+    build:
+      context: ./SubscriptionDashboard.UI/subscription-dashboard-ui
+      dockerfile: Dockerfile.frontend
+    container_name: subscription_dashboard_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./SubscriptionDashboard.UI/subscription-dashboard-ui:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
+volumes:
+  db_data:

@@ -35,6 +35,15 @@
             <v-list-item-title>Add Subscription</v-list-item-title>
           </v-list-item-content>
         </v-list-item>
+        <v-divider></v-divider>
+        <v-list-item link @click="logout">
+          <v-list-item-icon>
+            <v-icon>mdi-logout</v-icon>
+          </v-list-item-icon>
+          <v-list-item-content>
+            <v-list-item-title>Logout</v-list-item-title>
+          </v-list-item-content>
+        </v-list-item>
       </v-list>
     </v-navigation-drawer>
 
@@ -48,63 +57,266 @@
           </template>
         </v-snackbar>
 
-        <v-row>
-          <v-col cols="12">
+        <!-- Login View -->
+        <div v-if="!isLoggedIn">
+          <v-row justify="center">
+            <v-col cols="12" sm="8" md="6" lg="4">
+              <v-card>
+                <v-card-title class="text-h5 text-center">
+                  <v-icon large left>mdi-account-circle</v-icon>
+                  Login to Dashboard
+                </v-card-title>
+                <v-card-text>
+                  <v-form ref="loginForm" v-model="validLogin">
+                    <v-text-field
+                      v-model="loginCredentials.username"
+                      label="Username"
+                      required
+                      :rules="[v => !!v || 'Username is required']"
+                      prepend-icon="mdi-account"
+                    ></v-text-field>
+                    <v-text-field
+                      v-model="loginCredentials.password"
+                      label="Password"
+                      type="password"
+                      required
+                      :rules="[v => !!v || 'Password is required']"
+                      prepend-icon="mdi-lock"
+                    ></v-text-field>
+                    <v-btn
+                      color="primary"
+                      block
+                      @click="login"
+                      :loading="loginLoading"
+                      :disabled="!validLogin"
+                    >
+                      Login
+                    </v-btn>
+                  </v-form>
+                  <div class="text-center mt-4">
+                    <p>Don't have an account? 
+                      <a @click="showRegister = true" class="text-primary">Register</a>
+                    </p>
+                  </div>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+          
+          <!-- Register Dialog -->
+          <v-dialog v-model="showRegister" max-width="500px">
             <v-card>
               <v-card-title class="text-h5">
-                <v-icon left>mdi-account-multiple</v-icon>
-                Company Subscriptions
+                <v-icon left>mdi-account-plus</v-icon>
+                Register New Account
               </v-card-title>
               <v-card-text>
-                <v-data-table
-                  :headers="headers"
-                  :items="subscriptions"
-                  :loading="loading"
-                  class="elevation-1"
-                  :items-per-page="10"
-                  item-value="id"
-                >
-                  <template v-slot:top>
-                    <v-toolbar flat>
-                      <v-toolbar-title>Subscriptions</v-toolbar-title>
-                      <v-spacer></v-spacer>
-                      <v-btn color="warning" @click="checkExpiringSubscriptions" class="mr-2">
-                        <v-icon left>mdi-bell</v-icon>
-                        Check Expiring
-                      </v-btn>
-                      <v-btn color="primary" @click="openAddDialog">
-                        <v-icon left>mdi-plus</v-icon>
-                        New Subscription
-                      </v-btn>
-                    </v-toolbar>
-                  </template>
-                  <template v-slot:item.actions="{ item }">
-                    <v-icon small class="mr-2" @click="editItem(item)">
-                      mdi-pencil
-                    </v-icon>
-                    <v-icon small @click="deleteItem(item)">
-                      mdi-delete
-                    </v-icon>
-                  </template>
-                  <template v-slot:item.price="{ item }">
-                    ${{ formatPrice(item.price) }}
-                  </template>
-                  <template v-slot:item.startDate="{ item }">
-                    {{ formatDate(item.startDate) }}
-                  </template>
-                  <template v-slot:item.endDate="{ item }">
-                    {{ item.endDate ? formatDate(item.endDate) : '-' }}
-                  </template>
-                  <template v-slot:item.isActive="{ item }">
-                    <v-chip :color="item.isActive ? 'green' : 'red'" dark>
-                      {{ item.isActive ? 'Active' : 'Inactive' }}
-                    </v-chip>
-                  </template>
-                </v-data-table>
+                <v-form ref="registerForm" v-model="validRegister">
+                  <v-text-field
+                    v-model="registerCredentials.username"
+                    label="Username"
+                    required
+                    :rules="[v => !!v || 'Username is required']"
+                  ></v-text-field>
+                  <v-text-field
+                    v-model="registerCredentials.email"
+                    label="Email"
+                    required
+                    :rules="[v => !!v || 'Email is required', v => /.+@.+\..+/.test(v) || 'Email must be valid']"
+                  ></v-text-field>
+                  <v-text-field
+                    v-model="registerCredentials.password"
+                    label="Password"
+                    type="password"
+                    required
+                    :rules="[v => !!v || 'Password is required', v => v.length >= 6 || 'Password must be at least 6 characters']"
+                  ></v-text-field>
+                  <v-text-field
+                    v-model="registerCredentials.confirmPassword"
+                    label="Confirm Password"
+                    type="password"
+                    required
+                    :rules="[v => !!v || 'Password confirmation is required', v => v === registerCredentials.password || 'Passwords must match']"
+                  ></v-text-field>
+                </v-form>
               </v-card-text>
+              <v-card-actions>
+                <v-spacer></v-spacer>
+                <v-btn color="blue darken-1" text @click="showRegister = false">Cancel</v-btn>
+                <v-btn color="blue darken-1" text @click="register" :disabled="!validRegister">Register</v-btn>
+              </v-card-actions>
             </v-card>
-          </v-col>
-        </v-row>
+          </v-dialog>
+        </div>
+
+        <!-- Dashboard View -->
+        <div v-if="isLoggedIn && activeView === 'dashboard'">
+          <!-- Stats Cards -->
+          <v-row>
+            <v-col cols="12" md="3">
+              <v-card>
+                <v-card-text class="text-center">
+                  <v-icon x-large color="blue">mdi-account-multiple</v-icon>
+                  <p class="text-h4">{{ stats.totalSubscriptions }}</p>
+                  <p class="text-subtitle-1">Total Subscriptions</p>
+                </v-card-text>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="3">
+              <v-card>
+                <v-card-text class="text-center">
+                  <v-icon x-large color="green">mdi-check-circle</v-icon>
+                  <p class="text-h4">{{ stats.activeSubscriptions }}</p>
+                  <p class="text-subtitle-1">Active</p>
+                </v-card-text>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="3">
+              <v-card>
+                <v-card-text class="text-center">
+                  <v-icon x-large color="red">mdi-alert-circle</v-icon>
+                  <p class="text-h4">{{ stats.expiringSoon }}</p>
+                  <p class="text-subtitle-1">Expiring Soon</p>
+                </v-card-text>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="3">
+              <v-card>
+                <v-card-text class="text-center">
+                  <v-icon x-large color="orange">mdi-currency-usd</v-icon>
+                  <p class="text-h4">${{ formatPrice(stats.totalMonthlyCost) }}</p>
+                  <p class="text-subtitle-1">Monthly Cost</p>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <!-- Charts -->
+          <v-row>
+            <v-col cols="12" md="6">
+              <v-card>
+                <v-card-title>Status Distribution</v-card-title>
+                <v-card-text>
+                  <canvas ref="statusChart" height="300"></canvas>
+                </v-card-text>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-card>
+                <v-card-title>Category Distribution</v-card-title>
+                <v-card-text>
+                  <canvas ref="categoryChart" height="300"></canvas>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+
+          <!-- Expiring Soon Section -->
+          <v-row>
+            <v-col cols="12">
+              <v-card>
+                <v-card-title>
+                  <v-icon left>mdi-clock-alert</v-icon>
+                  Expiring Soon (Next 30 Days)
+                </v-card-title>
+                <v-card-text>
+                  <v-data-table
+                    :headers="expiringHeaders"
+                    :items="expiringSubscriptions"
+                    :loading="loading"
+                    class="elevation-1"
+                    :items-per-page="5"
+                    item-value="id"
+                  >
+                    <template v-slot:item.price="{ item }">
+                      ${{ formatPrice(item.price) }}
+                    </template>
+                    <template v-slot:item.startDate="{ item }">
+                      {{ formatDate(item.startDate) }}
+                    </template>
+                    <template v-slot:item.endDate="{ item }">
+                      {{ item.endDate ? formatDate(item.endDate) : '-' }}
+                    </template>
+                    <template v-slot:item.daysLeft="{ item }">
+                      <v-chip :color="getDaysLeftColor(item)" dark>
+                        {{ getDaysLeft(item) }} days
+                      </v-chip>
+                    </template>
+                  </v-data-table>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+        </div>
+
+        <!-- Subscriptions View -->
+        <div v-if="isLoggedIn && activeView === 'subscriptions'">
+          <v-row>
+            <v-col cols="12">
+              <v-card>
+                <v-card-title class="text-h5">
+                  <v-icon left>mdi-account-multiple</v-icon>
+                  Company Subscriptions
+                </v-card-title>
+                <v-card-text>
+                  <v-data-table
+                    :headers="headers"
+                    :items="subscriptions"
+                    :loading="loading"
+                    class="elevation-1"
+                    :items-per-page="10"
+                    item-value="id"
+                  >
+                    <template v-slot:top>
+                      <v-toolbar flat>
+                        <v-toolbar-title>Subscriptions</v-toolbar-title>
+                        <v-spacer></v-spacer>
+                        <v-btn color="success" @click="exportToCSV" class="mr-2">
+                          <v-icon left>mdi-file-export</v-icon>
+                          Export CSV
+                        </v-btn>
+                        <v-btn color="info" @click="exportToJSON" class="mr-2">
+                          <v-icon left>mdi-file-export</v-icon>
+                          Export JSON
+                        </v-btn>
+                        <v-btn color="warning" @click="checkExpiringSubscriptions" class="mr-2">
+                          <v-icon left>mdi-bell</v-icon>
+                          Check Expiring
+                        </v-btn>
+                        <v-btn color="primary" @click="openAddDialog">
+                          <v-icon left>mdi-plus</v-icon>
+                          New Subscription
+                        </v-btn>
+                      </v-toolbar>
+                    </template>
+                    <template v-slot:item.actions="{ item }">
+                      <v-icon small class="mr-2" @click="editItem(item)">
+                        mdi-pencil
+                      </v-icon>
+                      <v-icon small @click="deleteItem(item)">
+                        mdi-delete
+                      </v-icon>
+                    </template>
+                    <template v-slot:item.price="{ item }">
+                      ${{ formatPrice(item.price) }}
+                    </template>
+                    <template v-slot:item.startDate="{ item }">
+                      {{ formatDate(item.startDate) }}
+                    </template>
+                    <template v-slot:item.endDate="{ item }">
+                      {{ item.endDate ? formatDate(item.endDate) : '-' }}
+                    </template>
+                    <template v-slot:item.isActive="{ item }">
+                      <v-chip :color="item.isActive ? 'green' : 'red'" dark>
+                        {{ item.isActive ? 'Active' : 'Inactive' }}
+                      </v-chip>
+                    </template>
+                  </v-data-table>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+        </div>
       </v-container>
     </v-main>
 
@@ -219,12 +431,25 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { apiService } from './services/apiService'
+import { statsService } from './services/statsService'
+import { exportService } from './services/exportService'
+import Chart from 'chart.js/auto'
 
 export default {
   name: 'App',
   setup() {
+    // Auth state
+    const isLoggedIn = ref(false)
+    const loginLoading = ref(false)
+    const validLogin = ref(false)
+    const validRegister = ref(false)
+    const showRegister = ref(false)
+    const loginCredentials = ref({ username: '', password: '' })
+    const registerCredentials = ref({ username: '', email: '', password: '', confirmPassword: '' })
+    
+    // UI state
     const drawer = ref(false)
     const dialog = ref(false)
     const deleteDialog = ref(false)
@@ -232,11 +457,14 @@ export default {
     const loading = ref(false)
     const startDateMenu = ref(false)
     const endDateMenu = ref(false)
-    const activeView = ref('subscriptions')
+    const activeView = ref('dashboard')
     const snackbar = ref(false)
     const snackbarText = ref('')
     const snackbarColor = ref('success')
+    const statusChart = ref(null)
+    const categoryChart = ref(null)
     
+    // Data
     const headers = [
       { title: 'Company', key: 'companyName' },
       { title: 'Service', key: 'serviceName' },
@@ -248,7 +476,27 @@ export default {
       { title: 'Actions', key: 'actions', sortable: false }
     ]
     
+    const expiringHeaders = [
+      { title: 'Company', key: 'companyName' },
+      { title: 'Service', key: 'serviceName' },
+      { title: 'Category', key: 'category' },
+      { title: 'Price', key: 'price' },
+      { title: 'Start Date', key: 'startDate' },
+      { title: 'End Date', key: 'endDate' },
+      { title: 'Days Left', key: 'daysLeft' }
+    ]
+    
     const subscriptions = ref([])
+    const expiringSubscriptions = ref([])
+    const stats = ref({
+      totalSubscriptions: 0,
+      activeSubscriptions: 0,
+      inactiveSubscriptions: 0,
+      expiringSoon: 0,
+      totalMonthlyCost: 0,
+      categories: []
+    })
+    
     const editedIndex = ref(-1)
     const editedItem = ref({
       id: 0,
@@ -272,6 +520,9 @@ export default {
       isActive: true
     }
     
+    let statusChartInstance = null
+    let categoryChartInstance = null
+    
     // Format date for display
     const formatDate = (dateString) => {
       if (!dateString) return ''
@@ -289,11 +540,86 @@ export default {
       return isNaN(numPrice) ? '0.00' : numPrice.toFixed(2)
     }
     
+    // Calculate days left until expiration
+    const getDaysLeft = (item) => {
+      if (!item.endDate) return 'N/A'
+      const endDate = new Date(item.endDate)
+      const today = new Date()
+      const diffTime = endDate - today
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+      return diffDays
+    }
+    
+    // Get color based on days left
+    const getDaysLeftColor = (item) => {
+      const daysLeft = getDaysLeft(item)
+      if (daysLeft <= 0) return 'red'
+      if (daysLeft <= 7) return 'orange'
+      if (daysLeft <= 30) return 'yellow'
+      return 'green'
+    }
+    
     // Show snackbar notification
     const showSnackbar = (text, color = 'success') => {
       snackbarText.value = text
       snackbarColor.value = color
       snackbar.value = true
+    }
+    
+    // Auth functions
+    const login = async () => {
+      try {
+        loginLoading.value = true
+        // In a real implementation, you would call an actual login API
+        // For now, we'll simulate a successful login
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        isLoggedIn.value = true
+        showSnackbar('Login successful')
+      } catch (error) {
+        console.error('Login error:', error)
+        showSnackbar('Invalid username or password', 'error')
+      } finally {
+        loginLoading.value = false
+      }
+    }
+    
+    const register = async () => {
+      try {
+        // In a real implementation, you would call an actual register API
+        // For now, we'll simulate a successful registration
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        showSnackbar('Registration successful. Please login.')
+        showRegister.value = false
+      } catch (error) {
+        console.error('Registration error:', error)
+        showSnackbar('Registration failed', 'error')
+      }
+    }
+    
+    const logout = () => {
+      isLoggedIn.value = false
+      showSnackbar('Logged out successfully')
+    }
+    
+    // Export functions
+    const exportToCSV = async () => {
+      try {
+        await exportService.exportToCSV()
+        showSnackbar('Exported to CSV successfully')
+      } catch (error) {
+        console.error('Export error:', error)
+        showSnackbar('Export failed', 'error')
+      }
+    }
+    
+    const exportToJSON = async () => {
+      try {
+        await exportService.exportToJSON()
+        showSnackbar('Exported to JSON successfully')
+      } catch (error) {
+        console.error('Export error:', error)
+        showSnackbar('Export failed', 'error')
+      }
     }
     
     // Fetch data from API
@@ -302,6 +628,17 @@ export default {
         loading.value = true
         const data = await apiService.getSubscriptions()
         subscriptions.value = data
+        
+        // Filter expiring subscriptions (next 30 days)
+        const today = new Date()
+        const next30Days = new Date()
+        next30Days.setDate(today.getDate() + 30)
+        
+        expiringSubscriptions.value = data.filter(sub => {
+          if (!sub.endDate || !sub.isActive) return false
+          const endDate = new Date(sub.endDate)
+          return endDate >= today && endDate <= next30Days
+        })
       } catch (error) {
         console.error('Error fetching subscriptions:', error)
         showSnackbar('Error loading subscriptions', 'error')
@@ -310,8 +647,78 @@ export default {
       }
     }
     
+    // Fetch stats from API
+    const fetchStats = async () => {
+      try {
+        const data = await statsService.getStats()
+        stats.value = data
+        await nextTick()
+        renderCharts()
+      } catch (error) {
+        console.error('Error fetching stats:', error)
+        showSnackbar('Error loading statistics', 'error')
+      }
+    }
+    
+    // Render charts
+    const renderCharts = () => {
+      // Destroy existing charts if they exist
+      if (statusChartInstance) {
+        statusChartInstance.destroy()
+      }
+      if (categoryChartInstance) {
+        categoryChartInstance.destroy()
+      }
+      
+      // Status Chart
+      if (statusChart.value) {
+        const statusCtx = statusChart.value.getContext('2d')
+        statusChartInstance = new Chart(statusCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Active', 'Inactive'],
+            datasets: [{
+              data: [stats.value.activeSubscriptions, stats.value.inactiveSubscriptions],
+              backgroundColor: ['green', 'red']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        })
+      }
+      
+      // Category Chart
+      if (categoryChart.value) {
+        const categoryCtx = categoryChart.value.getContext('2d')
+        const categories = stats.value.categories.map(c => c.category)
+        const counts = stats.value.categories.map(c => c.count)
+        const colors = [
+          '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+          '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF'
+        ]
+        
+        categoryChartInstance = new Chart(categoryCtx, {
+          type: 'pie',
+          data: {
+            labels: categories,
+            datasets: [{
+              data: counts,
+              backgroundColor: colors.slice(0, categories.length)
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false
+          }
+        })
+      }
+    }
+    
     const refreshData = () => {
       fetchData()
+      fetchStats()
     }
     
     const openAddDialog = () => {
@@ -337,6 +744,7 @@ export default {
         subscriptions.value.splice(editedIndex.value, 1)
         deleteDialog.value = false
         showSnackbar('Subscription deleted successfully')
+        refreshData()
       } catch (error) {
         console.error('Error deleting subscription:', error)
         showSnackbar('Error deleting subscription', 'error')
@@ -368,6 +776,7 @@ export default {
           showSnackbar('Subscription added successfully')
         }
         closeDialog()
+        refreshData()
       } catch (error) {
         console.error('Error saving subscription:', error)
         showSnackbar('Error saving subscription', 'error')
@@ -401,6 +810,7 @@ export default {
         } else {
           showSnackbar('No subscriptions expiring soon')
         }
+        refreshData()
       } catch (error) {
         console.error('Error checking expiring subscriptions:', error)
         showSnackbar('Error checking expiring subscriptions', 'error')
@@ -411,11 +821,34 @@ export default {
       return editedIndex.value === -1 ? 'New Subscription' : 'Edit Subscription'
     })
     
+    // Watch for view changes to load appropriate data
+    watch(activeView, (newView) => {
+      if (newView === 'dashboard') {
+        fetchStats()
+      }
+    })
+    
     onMounted(() => {
       fetchData()
+      if (activeView.value === 'dashboard') {
+        fetchStats()
+      }
     })
     
     return {
+      // Auth
+      isLoggedIn,
+      loginLoading,
+      validLogin,
+      validRegister,
+      showRegister,
+      loginCredentials,
+      registerCredentials,
+      login,
+      register,
+      logout,
+      
+      // UI
       drawer,
       dialog,
       deleteDialog,
@@ -424,14 +857,23 @@ export default {
       startDateMenu,
       endDateMenu,
       activeView,
-      headers,
-      subscriptions,
-      editedIndex,
-      editedItem,
-      formTitle,
       snackbar,
       snackbarText,
       snackbarColor,
+      statusChart,
+      categoryChart,
+      
+      // Data
+      headers,
+      expiringHeaders,
+      subscriptions,
+      expiringSubscriptions,
+      stats,
+      editedIndex,
+      editedItem,
+      formTitle,
+      
+      // Methods
       refreshData,
       openAddDialog,
       editItem,
@@ -442,7 +884,11 @@ export default {
       formatDate,
       formatPrice,
       showSnackbar,
-      checkExpiringSubscriptions
+      checkExpiringSubscriptions,
+      getDaysLeft,
+      getDaysLeftColor,
+      exportToCSV,
+      exportToJSON
     }
   }
 }

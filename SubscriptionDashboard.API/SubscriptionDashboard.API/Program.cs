@@ -10,17 +10,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Add Entity Framework with in-memory database for development
-// For production with MySQL, uncomment the MySQL section and comment this out
-builder.Services.AddDbContext<SubscriptionContext>(options =>
-    options.UseInMemoryDatabase("SubscriptionDashboard"));
-
-// For production with MySQL, use this instead:
-/*
+// Add Entity Framework with MySQL
 builder.Services.AddDbContext<SubscriptionContext>(options =>
     options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"), 
     ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
-*/
 
 // Add our custom services
 builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
